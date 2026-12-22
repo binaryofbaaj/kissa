@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 enum Sky: String, CaseIterable {
     case clear, cloudy, fog, drizzle, rain, snow, storm

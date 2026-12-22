@@ -1,3 +1,4 @@
+#if canImport(AVFoundation)
 import AVFoundation
 
 // A soft rain made from filtered noise and the odd droplet. Nothing is recorded or downloaded.
@@ -40,3 +41,11 @@ final class RainSound {
         do { try engine.start(); playing = true } catch { playing = false }
     }
 }
+#else
+// No AVFoundation here (Windows): the café stays quiet, and r does nothing.
+final class RainSound {
+    private(set) var playing = false
+    func set(intensity: Float) {}
+    func toggle() {}
+}
+#endif

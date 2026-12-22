@@ -10,7 +10,7 @@ Pull up a seat by the window. The sky follows your clock through dawn, day, dusk
 
 ## Install
 
-**macOS 13 or later**, Apple Silicon or Intel:
+**macOS 13 or later**, Apple Silicon or Intel, in Terminal:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/binaryofbaaj/kissa/main/install.sh | sh
@@ -23,9 +23,17 @@ kissa --city "Kyoto"
 kissa
 ```
 
-**From source:** `git clone https://github.com/binaryofbaaj/kissa && cd kissa && make install`
+**Windows 10 or 11**, in PowerShell or Windows Terminal:
 
-**Uninstall:** `rm ~/.local/bin/kissa && rm -rf ~/.config/kissa`
+```powershell
+irm https://raw.githubusercontent.com/binaryofbaaj/kissa/main/install.ps1 | iex
+```
+
+On Windows the café is quiet: the rain sound (`r`) is macOS only.
+
+**From source:** `git clone https://github.com/binaryofbaaj/kissa && cd kissa && make install` (on Windows, with [Swift](https://www.swift.org/install/windows/) installed: `.\build.ps1`)
+
+**Uninstall:** `rm ~/.local/bin/kissa && rm -rf ~/.config/kissa` (on Windows: `Remove-Item -Recurse $env:LOCALAPPDATA\Programs\kissa`)
 
 ## Use
 
@@ -67,4 +75,5 @@ Unlike most terminal art, kissa paints with background colours as well as charac
 make            # .build/kissa
 make install    # ~/.local/bin/kissa
 make dist       # universal release package: dist/kissa-macos.tar.gz
+.\build.ps1 -Package   # Windows release package: dist\kissa-windows-x64.zip
 ```

@@ -5,29 +5,21 @@ import Foundation
 private var quitFlag: sig_atomic_t = 0
 
 private final class Terminal {
-    private var saved = termios()
     private var active = false
     func open() {
-        guard tcgetattr(STDIN_FILENO, &saved) == 0 else { return }
-        var mode = saved
-        mode.c_lflag &= ~tcflag_t(ICANON | ECHO)
-        tcsetattr(STDIN_FILENO, TCSANOW, &mode)
+        guard Console.rawMode(true) else { return }
         active = true
         write("\u{1b}[?1049h\u{1b}[?25l\u{1b}[?7l\u{1b}[2J")
     }
     func close() {
         guard active else { return }
         write("\u{1b}[0m\u{1b}[?7h\u{1b}[?25h\u{1b}[?1049l")
-        tcsetattr(STDIN_FILENO, TCSANOW, &saved)
+        Console.rawMode(false)
         active = false
     }
     func keys() -> [UInt8] {
-        var item = pollfd(fd: STDIN_FILENO, events: Int16(POLLIN), revents: 0)
-        guard poll(&item, 1, 0) > 0 else { return [] }
-        var bytes = [UInt8](repeating: 0, count: 32)
-        let n = read(STDIN_FILENO, &bytes, bytes.count)
-        guard n > 0 else { return [113] }
-        let chunk = Array(bytes.prefix(n))
+        guard let chunk = Console.readKeys(max: 32) else { return [113] }
+        guard !chunk.isEmpty else { return [] }
         if chunk == [27] { return [113] }
         return chunk.contains(27) ? [] : chunk
     }
@@ -36,8 +28,7 @@ private final class Terminal {
 private func write(_ s: String) { FileHandle.standardOutput.write(Data(s.utf8)) }
 
 private func terminalSize() -> (Int, Int) {
-    var size = winsize()
-    _ = ioctl(STDOUT_FILENO, TIOCGWINSZ, &size)
+    let size = Console.windowSize()
     return (size.ws_col > 0 ? min(240, Int(size.ws_col)) : 100, size.ws_row > 0 ? min(80, Int(size.ws_row)) : 30)
 }
 
@@ -78,6 +69,7 @@ private func caption(place: Place?, report: Report?, sky: Sky, date: Date, overr
     """
 
     static func main() {
+        Console.setup()
         var args = Array(CommandLine.arguments.dropFirst())
         if args.contains("--help") || args.contains("-h") { print(usage); return }
         if args == ["--forget"] { try? FileManager.default.removeItem(at: Weather.placeFile); print("City forgotten."); return }
@@ -108,7 +100,7 @@ private func caption(place: Place?, report: Report?, sky: Sky, date: Date, overr
         let place = Weather.savedPlace()
         let conditions = Conditions()
         let color = ProcessInfo.processInfo.environment["NO_COLOR"] == nil
-        let tty = isatty(STDOUT_FILENO) == 1
+        let tty = Console.stdoutIsTTY
         let cafe = Cafe()
         func hourNow() -> Double {
             if let hourOverride { return hourOverride }
@@ -120,7 +112,7 @@ private func caption(place: Place?, report: Report?, sky: Sky, date: Date, overr
             return Calendar.current.date(bySettingHour: Int(h), minute: Int((h - floor(h)) * 60), second: 0, of: Date()) ?? Date()
         }
 
-        if once || !tty || isatty(STDIN_FILENO) != 1 {
+        if once || !tty || !Console.stdinIsTTY {
             if forced == nil, let place { conditions.set(Weather.current(at: place)) }
             let sky = forced ?? conditions.value?.sky ?? .rain
             let env = ProcessInfo.processInfo.environment
@@ -143,13 +135,11 @@ private func caption(place: Place?, report: Report?, sky: Sky, date: Date, overr
             Thread {
                 while quitFlag == 0 {
                     if let r = Weather.current(at: place) { conditions.set(r) }
-                    for _ in 0..<900 where quitFlag == 0 { sleep(1) }
+                    for _ in 0..<900 where quitFlag == 0 { Console.sleep(1_000_000) }
                 }
             }.start()
         }
-        signal(SIGINT) { _ in quitFlag = 1 }
-        signal(SIGTERM) { _ in quitFlag = 1 }
-        signal(SIGHUP) { _ in quitFlag = 1 }
+        Console.onQuit { _ in quitFlag = 1 }
         let terminal = Terminal()
         terminal.open()
         defer { terminal.close() }
@@ -179,7 +169,7 @@ private func caption(place: Place?, report: Report?, sky: Sky, date: Date, overr
             if sound.playing { line += "  ·  ♪" }
             cafe.draw(into: &canvas, sky: sky, hour: hourNow(), time: now - start, caption: line, hints: true)
             write(clear + "\u{1b}[H" + canvas.render(color: color))
-            usleep(80_000)
+            Console.sleep(80_000)
         }
     }
 
